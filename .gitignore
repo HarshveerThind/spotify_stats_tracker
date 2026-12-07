@@ -1,1 +1,17 @@
+# Secrets
 .env
+
+# Local databases (the old Flask app committed stats.db, keep these out)
+*.db
+
+# Build output
+target/
+node_modules/
+dist/
+
+# IDE and OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+__pycache__/

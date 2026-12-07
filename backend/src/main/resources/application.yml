@@ -1,0 +1,71 @@
+# Lets you keep secrets in a .env file next to the project when running locally.
+# Inside Docker the variables come from docker compose instead, so both files are optional.
+spring:
+  config:
+    import: "optional:file:.env[.properties],optional:file:../.env[.properties]"
+
+  application:
+    name: spotify-stats
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/spotify_stats}
+    username: ${SPRING_DATASOURCE_USERNAME:spotify}
+    password: ${SPRING_DATASOURCE_PASSWORD:spotify}
+
+  jpa:
+    open-in-view: false
+    # Flyway owns the schema, Hibernate never changes it
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+
+  security:
+    oauth2:
+      client:
+        registration:
+          spotify:
+            client-id: ${CLIENT_ID}
+            client-secret: ${CLIENT_SECRET}
+            client-name: Spotify
+            authorization-grant-type: authorization_code
+            redirect-uri: ${SPOTIFY_REDIRECT_URI:http://localhost:5000/callback}
+            scope:
+              - user-read-private
+              - user-read-email
+              - user-read-recently-played
+              - user-top-read
+        provider:
+          spotify:
+            authorization-uri: https://accounts.spotify.com/authorize
+            token-uri: https://accounts.spotify.com/api/token
+            user-info-uri: https://api.spotify.com/v1/me
+            user-name-attribute: id
+
+server:
+  port: ${PORT:5000}
+  # Respect X-Forwarded-* headers when deployed behind a reverse proxy or load balancer
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
+
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+
+spotify:
+  api-base-url: https://api.spotify.com/v1
+
+# Background sync that replaces the old cron script. Off by default.
+sync:
+  job:
+    enabled: ${SYNC_JOB_ENABLED:false}
+    cron: "${SYNC_JOB_CRON:0 0 * * * *}"

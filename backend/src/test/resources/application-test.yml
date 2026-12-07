@@ -1,0 +1,18 @@
+# In-memory H2 in PostgreSQL mode so tests run anywhere without a database server.
+# NON_KEYWORDS=DAY lets H2 accept "day" as a column name, like PostgreSQL does.
+spring:
+  datasource:
+    url: jdbc:h2:mem:spotifystats;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;NON_KEYWORDS=DAY
+    username: sa
+    password: ""
+  security:
+    oauth2:
+      client:
+        registration:
+          spotify:
+            client-id: test-client-id
+            client-secret: test-client-secret
+
+sync:
+  job:
+    enabled: false
