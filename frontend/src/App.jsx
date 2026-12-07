@@ -1,35 +1,72 @@
 import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
+import Icon from './components/Icon'
+import { Sidebar, Header, MetricCards, WidgetPicker } from './components/Layout'
+import { ActivityChart, ArtistBreakdown } from './components/Charts'
+import { TopItems, RecentPlays, SkipPatterns } from './components/Listening'
+import { useDashboard, useWidgets } from './hooks/useDashboard'
+import { apiPost } from './lib/api'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [range, setRange] = useState('short_term')
+  const [type, setType] = useState('tracks')
+  const [window, setWindow] = useState('30d')
+  const [limit, setLimit] = useState(10)
+  const [widgets, toggleWidget] = useWidgets()
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const { user, mode, setMode, data, loading, errors, reload, sessionError } = useDashboard({ range, type, window })
+  const demo = mode === 'demo'
+
+  async function sync() {
+    setBusy(true)
+    setNotice('')
+    try {
+      await apiPost('/sync-recent')
+      reload()
+      setNotice('Sync complete. Your captured listening history is up to date.')
+    } catch (error) { setNotice(error.message) }
+    finally { setBusy(false) }
+  }
+
+  async function logout() {
+    setBusy(true)
+    try { await apiPost('/logout'); location.assign('/') }
+    catch (error) { setNotice(error.message); setBusy(false) }
+  }
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
+    <div className="app-shell">
+      <a className="skip-link" href="#main">Skip to dashboard</a>
+      <Sidebar demo={demo} user={user} logout={logout} busy={busy} />
+      <div className="workspace">
+        <Header demo={demo} user={user} setMode={setMode} logout={logout} busy={busy} />
+        <main id="main">
+          <section className="page-heading" id="overview">
+            <div><div className="eyebrow"><span className="prompt">~/</span> YOUR PERSONAL LISTENING SPACE</div><h1>Your listening,<br /><span>decoded.</span></h1><p>The tracks that stick. The artists you return to.<br className="desktop-break" /> A little more insight into your soundtrack.</p></div>
+            <div className="hero-art" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="record"><div className="record-label"><Icon name="wave" size={40} /><span>ON REPEAT</span></div></div><span className="art-caption">GOOD MUSIC. GOOD DATA.</span><span className="cross cross-one">+</span><span className="cross cross-two">+</span></div>
+          </section>
+          {demo && <div className="demo-banner"><div className="banner-icon"><Icon name="terminal" /></div><div><strong>You’re exploring the demo.</strong><span> Fictional listening data. Connect Spotify to make this space yours.</span></div><a href="/login">Connect Spotify <Icon name="spotify" size={18} /></a></div>}
+          {sessionError && <div className="notice" role="status">{sessionError}</div>}
+          {new URLSearchParams(location.search).has('auth_error') && <div className="notice error" role="alert">Spotify connection didn’t finish. Check your app settings or try connecting again.</div>}
+          {notice && <div className="notice" role="status">{notice}</div>}
+          {errors.length > 0 && <div className="notice error" role="alert"><div>{errors.join(' ')} <a className="text-button" href="/login">Reconnect Spotify</a></div><button className="text-button" onClick={reload}>Retry</button></div>}
+          <div className="section-toolbar">
+            <div><h2>Your listening snapshot</h2><span className="muted small">{demo ? 'Sample history' : 'Captured history'} · durations and skips are estimates</span></div>
+            <div className="toolbar-actions"><label className="sr-only" htmlFor="history-window">Captured history window</label><select id="history-window" value={window} onChange={event => setWindow(event.target.value)}><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option></select>{!demo && <button className="button secondary" onClick={sync} disabled={busy || loading}><Icon name="refresh" size={16} />{busy ? 'Syncing…' : 'Sync now'}</button>}<WidgetPicker widgets={widgets} toggle={toggleWidget} /></div>
+          </div>
+          <MetricCards summary={data.summary} days={data.days} loading={loading} />
+          <div className="insights-grid">
+            {widgets.activity && <ActivityChart days={data.days} loading={loading} window={window} />}
+            <ArtistBreakdown artists={data.summary?.top_artists || []} loading={loading} />
+          </div>
+          <TopItems items={data.top} type={type} setType={setType} range={range} setRange={setRange} limit={limit} setLimit={setLimit} loading={loading} demo={demo} />
+          {(widgets.recent || widgets.skips) && <div className="details-grid">{widgets.recent && <RecentPlays items={data.recent} loading={loading} />}{widgets.skips && <SkipPatterns items={data.skips} loading={loading} />}</div>}
+          <section className="data-note" id="about"><Icon name="info" size={20} /><div><h3>A snapshot, with context.</h3><p>Top tracks and artists are Spotify’s affinity rankings, not play counts. History charts include only plays this app has captured. Listening time and skips are inferred from gaps between plays, so pauses and missing history can affect them. Spotify does not provide your complete lifetime listening history here.</p><div className="note-links"><a href="https://developer.spotify.com/documentation/web-api/reference/get-users-top-artists-and-tracks" target="_blank" rel="noreferrer">How Spotify rankings work</a>{!demo && <a href="/api/export/last30.csv" download><Icon name="download" size={14} /> Export last 30 days</a>}</div></div></section>
+          <footer><span className="footer-brand">track<span>.</span>stack</span><span>Built with Spring Boot. Powered by your taste.</span><a href="https://www.spotify.com" target="_blank" rel="noreferrer"><Icon name="spotify" size={16} /> Spotify data</a></footer>
+        </main>
       </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.jsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
+    </div>
   )
 }
 
-export default App

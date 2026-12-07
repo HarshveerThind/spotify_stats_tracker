@@ -1,12 +1,31 @@
-# React + Vite
+﻿# track.stack frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 18 and Vite, served by Spring Boot in production. The dashboard includes a clearly labelled fictional demo, Spotify affinity rankings, captured listening totals, charts, recent plays, and optional estimated skip patterns.
 
-Currently, two official plugins are available:
+## Development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Use Node 22 or newer.
 
-## Expanding the ESLint configuration
+```bash
+npm ci
+npm run dev
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Open http://127.0.0.1:5173. Vite proxies API requests and Spotify login to the backend at http://127.0.0.1:5000. See the root README for backend and Spotify settings. The demo remains usable without a backend.
+
+```bash
+npm run build
+```
+
+The root Dockerfile builds this app and packages `dist/` into the Spring Boot JAR. Production requests use the same origin; no frontend API URL or client secret is required.
+
+## Layout
+
+- `src/App.jsx`: page composition and dashboard controls
+- `src/components/`: reusable layout, rankings, charts, and recent history
+- `src/hooks/`: session/data loading and optional widget preferences
+- `src/lib/api.js`: session requests, CSRF handling, safe Spotify links
+- `src/data/demo.js`: fictional, locally generated demo content
+- `src/index.css`, `src/App.css`: accessible responsive green/black styling
+
+The 7/30/90-day selector applies to captured history. Spotify's ranking period is a separate selector. Recent plays always show the latest captured items. CSV export covers the last 30 days. History durations and skip patterns are estimates, not measurements from Spotify.
