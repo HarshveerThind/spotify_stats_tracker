@@ -1,19 +1,18 @@
 package io.github.harshveerthind.spotifystats.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.harshveerthind.spotifystats.dto.ErrorResponse;
+import io.github.harshveerthind.spotifystats.config.AppProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.http.MediaType;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
 import java.util.Set;
 
-/** Turns a failed /callback into the same 400 JSON errors the Flask app returned. */
+/** Returns to the dashboard with a safe, actionable error code after an OAuth failure. */
 @Component
 public class OAuth2LoginFailureHandler implements AuthenticationFailureHandler {
 
@@ -24,10 +23,10 @@ public class OAuth2LoginFailureHandler implements AuthenticationFailureHandler {
     private static final Set<String> STATE_ERRORS = Set.of(
             "invalid_request", "invalid_state_parameter", "authorization_request_not_found");
 
-    private final ObjectMapper objectMapper;
+    private final AppProperties appProperties;
 
-    public OAuth2LoginFailureHandler(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
+    public OAuth2LoginFailureHandler(AppProperties appProperties) {
+        this.appProperties = appProperties;
     }
 
     @Override
@@ -37,17 +36,16 @@ public class OAuth2LoginFailureHandler implements AuthenticationFailureHandler {
                 ? oauth.getError().getErrorCode()
                 : "login_failed";
 
-        ErrorResponse body;
+        String error;
         if (STATE_ERRORS.contains(code)) {
-            body = new ErrorResponse("invalid_state");
+            error = "invalid_state";
         } else if ("access_denied".equals(code)) {
-            body = new ErrorResponse("access_denied");
+            error = "access_denied";
         } else {
-            body = new ErrorResponse("token_exchange_failed", exception.getMessage());
+            error = "login_failed";
         }
 
-        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        objectMapper.writeValue(response.getOutputStream(), body);
+        response.sendRedirect(UriComponentsBuilder.fromUriString(appProperties.frontendUrl())
+                .queryParam("auth_error", error).build().toUriString());
     }
 }

@@ -59,8 +59,16 @@ public class StatsService {
 
     /** Totals plus top 5 tracks and artists for the last 30 days, computed live from plays. */
     public SummaryResponse summaryLast30(String userId) {
+        return summary(userId, "30d");
+    }
+
+    /** Captured plays only; minutes and skips are inferred from consecutive timestamps. */
+    public SummaryResponse summary(String userId, String window) {
+        if (!List.of("7d", "30d", "90d").contains(window)) {
+            throw new IllegalArgumentException("window must be 7d, 30d or 90d");
+        }
         Instant end = clock.instant();
-        Instant start = end.minus(LAST_30_DAYS);
+        Instant start = end.minus(Duration.ofDays(WindowParser.parseDays(window)));
 
         long totalPlays = plays.countPlays(userId, start, end);
         long distinctTracks = plays.countDistinctTracks(userId, start, end);
@@ -95,6 +103,10 @@ public class StatsService {
         Instant now = clock.instant();
         Instant start = startParam != null ? TimeUtil.parseDay(startParam) : TimeUtil.utcMidnight(now.minus(LAST_30_DAYS));
         Instant endDay = endParam != null ? TimeUtil.parseDay(endParam) : TimeUtil.utcMidnight(now);
+
+        if (start.isAfter(endDay) || Duration.between(start, endDay).toDays() > 366) {
+            throw new IllegalArgumentException("Date range must be ordered and no longer than 366 days");
+        }
 
         return dailyTotals.findDays(userId, start, endDay).stream()
                 .map(row -> new HeatmapDayDto(

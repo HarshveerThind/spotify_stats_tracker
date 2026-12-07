@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class HealthController {
 
-    @GetMapping("/")
+    @GetMapping("/api/health")
     public HealthResponse index() {
         return new HealthResponse(true, "Backend up");
     }

@@ -33,6 +33,12 @@ public class StatsController {
         return statsService.summaryLast30(authentication.getName());
     }
 
+    @GetMapping("/summary")
+    public SummaryResponse summary(Authentication authentication,
+                                      @RequestParam(defaultValue = "30d") String window) {
+        return statsService.summary(authentication.getName(), window);
+    }
+
     /** start and end are optional YYYY-MM-DD dates (UTC), both inclusive. */
     @GetMapping("/heatmap")
     public ItemsResponse<HeatmapDayDto> heatmap(Authentication authentication,

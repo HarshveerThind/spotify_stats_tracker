@@ -19,6 +19,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.Objects;
 
 /**
  * Thin wrapper around the Spotify Web API with the same retry rules as the original Python sget():
@@ -36,6 +39,8 @@ public class SpotifyApiClient {
     static final int MAX_LIMIT = 50;
 
     private static final Duration TRANSIENT_RETRY_DELAY = Duration.ofSeconds(1);
+    private static final Duration MAX_RATE_LIMIT_WAIT = Duration.ofSeconds(5);
+    private static final int MAX_PAGES = 100;
 
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
@@ -66,7 +71,12 @@ public class SpotifyApiClient {
         page.path("items").forEach(items::add);
 
         String next = textOrNull(page.get("next"));
+        Set<String> visited = new HashSet<>();
+        int pageCount = 1;
         while (next != null) {
+            if (!visited.add(next) || pageCount++ >= MAX_PAGES) {
+                throw new SpotifyApiException("Spotify returned repeated or excessive pagination", null);
+            }
             JsonNode nextPage = get(next, accessToken, Map.of(), refresher);
             JsonNode pageItems = nextPage.path("items");
             if (pageItems.isEmpty()) {
@@ -80,7 +90,12 @@ public class SpotifyApiClient {
 
     /** GET a Spotify API path (like "me") or a full URL (like a "next" link) with retries. */
     public JsonNode get(String pathOrUrl, String accessToken, Map<String, ?> params, TokenRefresher refresher) {
-        URI uri = buildUri(pathOrUrl, params);
+        URI uri;
+        try {
+            uri = buildUri(pathOrUrl, params);
+        } catch (IllegalArgumentException e) {
+            throw new SpotifyApiException("Spotify returned an invalid URL", e);
+        }
         String token = accessToken;
         boolean triedRefresh = false;
         boolean triedTransient = false;
@@ -117,7 +132,12 @@ public class SpotifyApiClient {
 
             if (status == 429 && !triedRateLimit) {
                 triedRateLimit = true;
-                pause(retryAfter(response.retryAfter()));
+                Duration delay = retryAfter(response.retryAfter());
+                if (delay.compareTo(MAX_RATE_LIMIT_WAIT) > 0) {
+                    // Do not hold a servlet thread through a long Spotify cooldown.
+                    throw new SpotifyApiException(status, "Rate limit cooldown");
+                }
+                pause(delay);
                 continue;
             }
 
@@ -146,19 +166,37 @@ public class SpotifyApiClient {
     private URI buildUri(String pathOrUrl, Map<String, ?> params) {
         if (pathOrUrl.startsWith("http")) {
             // Spotify "next" links already contain their own encoded query string
-            return URI.create(pathOrUrl);
+            return trustedUri(URI.create(pathOrUrl));
         }
         String path = pathOrUrl.startsWith("/") ? pathOrUrl.substring(1) : pathOrUrl;
         UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(apiBaseUrl + "/" + path);
         if (params != null) {
             params.forEach((name, value) -> builder.queryParam(name, value));
         }
-        return builder.encode().build().toUri();
+        return trustedUri(builder.encode().build().toUri());
+    }
+
+    /** Never forward the user's bearer token outside the configured Spotify API. */
+    private URI trustedUri(URI uri) {
+        URI base = URI.create(apiBaseUrl);
+        String path = uri.normalize().getPath();
+        if (!Objects.equals(base.getScheme(), uri.getScheme())
+                || !Objects.equals(base.getHost(), uri.getHost()) || base.getPort() != uri.getPort()
+                || uri.getRawUserInfo() != null || uri.getFragment() != null
+                || path == null || !path.startsWith(base.getPath() + "/")
+                || uri.getRawPath().toLowerCase().contains("%2e")) {
+            throw new SpotifyApiException("Spotify returned an untrusted pagination URL", null);
+        }
+        return uri;
     }
 
     private JsonNode readJson(String body) {
         try {
-            return objectMapper.readTree(body);
+            JsonNode json = objectMapper.readTree(body);
+            if (json == null || !json.isObject()) {
+                throw new SpotifyApiException("Spotify returned invalid JSON", null);
+            }
+            return json;
         } catch (JsonProcessingException e) {
             throw new SpotifyApiException("Spotify returned invalid JSON", e);
         }

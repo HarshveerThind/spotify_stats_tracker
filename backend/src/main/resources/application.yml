@@ -34,10 +34,8 @@ spring:
             client-secret: ${CLIENT_SECRET}
             client-name: Spotify
             authorization-grant-type: authorization_code
-            redirect-uri: ${SPOTIFY_REDIRECT_URI:http://localhost:5000/callback}
+            redirect-uri: ${SPOTIFY_REDIRECT_URI:http://127.0.0.1:5000/callback}
             scope:
-              - user-read-private
-              - user-read-email
               - user-read-recently-played
               - user-top-read
         provider:
@@ -59,7 +57,7 @@ server:
         secure: ${SESSION_COOKIE_SECURE:false}
 
 app:
-  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  frontend-url: ${FRONTEND_URL:/}
 
 spotify:
   api-base-url: https://api.spotify.com/v1

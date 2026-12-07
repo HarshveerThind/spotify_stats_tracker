@@ -8,10 +8,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -46,12 +46,12 @@ public class SecurityConfig {
                                                    CorsConfigurationSource corsConfigurationSource) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
-                // Same as the Flask version: no CSRF tokens. The session cookie is SameSite=Lax
-                // and CORS only allows the frontend origin to make credentialed requests.
-                .csrf(AbstractHttpConfigurer::disable)
+                // The SPA obtains the masked token from /api/csrf and sends it on mutations.
+                .csrf(csrf -> csrf.csrfTokenRepository(new CookieCsrfTokenRepository()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/", "/login", "/callback", "/oauth2/**", "/error").permitAll()
+                        .requestMatchers("/", "/index.html", "/assets/**", "/favicon.svg", "/api/health", "/api/csrf",
+                                "/login", "/callback", "/oauth2/**", "/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(oauth -> oauth
                         .loginPage("/login")
@@ -59,6 +59,10 @@ public class SecurityConfig {
                         .redirectionEndpoint(redirect -> redirect.baseUri("/callback"))
                         .successHandler(successHandler)
                         .failureHandler(failureHandler))
+                .logout(logout -> logout.logoutUrl("/logout")
+                        .invalidateHttpSession(true).clearAuthentication(true)
+                        .deleteCookies("JSESSIONID", "XSRF-TOKEN")
+                        .logoutSuccessHandler((request, response, authentication) -> response.setStatus(204)))
                 // Return 401 JSON instead of redirecting API calls to a login page
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(new UnauthorizedEntryPoint()));
 
@@ -68,9 +72,11 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource(AppProperties appProperties) {
         CorsConfiguration cors = new CorsConfiguration();
-        cors.setAllowedOrigins(List.of(appProperties.frontendUrl()));
+        if (appProperties.frontendUrl().startsWith("http://") || appProperties.frontendUrl().startsWith("https://")) {
+            cors.setAllowedOrigins(List.of(appProperties.frontendUrl()));
+        }
         cors.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
-        cors.setAllowedHeaders(List.of("Content-Type"));
+        cors.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN"));
         cors.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
