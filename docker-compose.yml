@@ -1,4 +1,4 @@
-﻿# Preserve the original project's pgdata volume when using this checkout.
+# Preserve the original project's pgdata volume when using this checkout.
 name: spotify_stats_tracker
 services:
   db:

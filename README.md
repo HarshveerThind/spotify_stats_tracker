@@ -4,6 +4,8 @@ A green-and-black Spotify dashboard backed by **Java 21 and Spring Boot**. Conne
 
 React ships **inside the Spring Boot JAR**. Deployment is one application container plus PostgreSQL; no separate frontend host or API URL editing is needed in production.
 
+![track.stack dashboard showing fictional demo listening stats](docs/dashboard.png)
+
 ## What you can see
 
 | Feature | Source and meaning |

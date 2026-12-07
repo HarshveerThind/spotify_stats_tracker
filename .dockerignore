@@ -8,6 +8,7 @@
 **/node_modules
 **/target
 **/dist
+backend/src/main/resources/static
 **/.vite
 **/*.db
 **/__pycache__
