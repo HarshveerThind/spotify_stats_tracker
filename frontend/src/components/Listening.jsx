@@ -260,7 +260,7 @@ export function SkipPatterns({ items, loading }) {
     <section className="panel skip-panel" aria-busy={loading}>
       <div className="panel-header">
         <div>
-          <h3>Not always the mood</h3>
+          <h3>Estimated skips</h3>
           <p>Estimated skips in your selected history window.</p>
         </div>
         <span className="tiny-tag">ESTIMATE</span>

@@ -15,7 +15,7 @@ React ships **inside the Spring Boot JAR**. Deployment is one application contai
 | Estimated listening minutes | Gaps between captured plays, capped at each track's duration |
 | Daily activity graph | UTC daily rollups of captured listening estimates |
 | Recent plays | The most recent 20 stored plays |
-| Estimated skip patterns | Short gaps between plays; an optional heuristic, not Spotify skip telemetry |
+| Estimated skips | Always-visible panel showing estimates from short gaps between plays, not Spotify skip telemetry |
 | CSV export | Daily rows for the last 30 days, keeping the original columns |
 | Custom dashboard | Toggle additional panels; preferences stay in the browser |
 

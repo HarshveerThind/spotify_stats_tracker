@@ -218,7 +218,6 @@ export function WidgetPicker({ widgets, toggle }) {
         {[
           ["activity", "Daily activity chart"],
           ["recent", "Recently played"],
-          ["skips", "Estimated skip patterns"],
         ].map(([key, label]) => (
           <label key={key}>
             <input

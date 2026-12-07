@@ -1,6 +1,6 @@
 ﻿# track.stack frontend
 
-React 18 and Vite, served by Spring Boot in production. The dashboard includes a clearly labelled fictional demo, Spotify affinity rankings, captured listening totals, charts, recent plays, and optional estimated skip patterns.
+React 18 and Vite, served by Spring Boot in production. The dashboard includes a clearly labelled fictional demo, Spotify affinity rankings, captured listening totals, charts, recent plays, and estimated skip patterns. The Estimated skips panel is always visible; Customize controls the daily activity chart and recent plays.
 
 The visual theme uses neon green, near-black backgrounds, square borders, Silkscreen pixel headings and IBM Plex Mono text. Fonts are bundled locally in `public/fonts/` with their SIL Open Font Licenses, so visitors do not need a Google Fonts connection.
 

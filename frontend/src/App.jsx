@@ -219,16 +219,12 @@ export default function App() {
             loading={loading}
             demo={demo}
           />
-          {(widgets.recent || widgets.skips) && (
-            <div className="details-grid">
-              {widgets.recent && (
-                <RecentPlays items={data.recent} loading={loading} />
-              )}
-              {widgets.skips && (
-                <SkipPatterns items={data.skips} loading={loading} />
-              )}
-            </div>
-          )}
+          <div className="details-grid">
+            {widgets.recent && (
+              <RecentPlays items={data.recent} loading={loading} />
+            )}
+            <SkipPatterns items={data.skips} loading={loading} />
+          </div>
           <section className="data-note" id="about">
             <Icon name="info" size={20} />
             <div>

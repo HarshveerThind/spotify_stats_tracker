@@ -94,7 +94,7 @@ export function useDashboard({ range, type, window }) {
 }
 
 export function useWidgets() {
-  const defaults = { activity: true, recent: true, skips: false };
+  const defaults = { activity: true, recent: true };
   const [widgets, setWidgets] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("track-stack-widgets"));
