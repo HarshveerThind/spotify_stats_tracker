@@ -1,10 +1,10 @@
 const paths = {
   grid: (
     <>
-      <rect x="3" y="3" width="7" height="7" rx="1" />
-      <rect x="14" y="3" width="7" height="7" rx="1" />
-      <rect x="3" y="14" width="7" height="7" rx="1" />
-      <rect x="14" y="14" width="7" height="7" rx="1" />
+      <rect x="3" y="3" width="7" height="7" />
+      <rect x="14" y="3" width="7" height="7" />
+      <rect x="3" y="14" width="7" height="7" />
+      <rect x="14" y="14" width="7" height="7" />
     </>
   ),
   music: (
@@ -37,7 +37,7 @@ const paths = {
   ),
   terminal: (
     <>
-      <rect x="2" y="4" width="20" height="16" rx="3" />
+      <rect x="2" y="4" width="20" height="16" />
       <path d="m6 9 3 3-3 3m6 0h5" />
     </>
   ),
@@ -70,8 +70,8 @@ export default function Icon({ name, size = 20, ...props }) {
       fill="none"
       stroke="currentColor"
       strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
       aria-hidden="true"
       {...props}
     >

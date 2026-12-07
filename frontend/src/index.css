@@ -1,17 +1,32 @@
-﻿:root {
-  font-family: "Segoe UI", Inter, Arial, sans-serif;
-  color: #eef1eb;
-  background: #0b0e0c;
+@font-face {
+  font-family: "Silkscreen";
+  src: url("/fonts/silkscreen-latin-400.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+:root {
+  font-family: "IBM Plex Mono", Consolas, monospace;
+  color: #e6f4eb;
+  background: #030504;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   color-scheme: dark;
-  --green: #c2f970;
-  --muted: #939b92;
-  --line: #252b25;
-  --panel: #111612;
-  --mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  --green: #39ff14;
+  --muted: #8ca797;
+  --line: #233c2b;
+  --panel: #060a07;
+  --mono: "IBM Plex Mono", Consolas, monospace;
+  --pixel: "Silkscreen", "IBM Plex Mono", monospace;
 }
 * {
   box-sizing: border-box;
@@ -61,12 +76,12 @@ button {
 }
 select {
   appearance: none;
-  background: #171d17
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a3afa1' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+  background: #060c08
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2339ff14' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right 11px center;
   padding: 10px 32px 10px 12px;
-  border: 1px solid #30392f;
-  border-radius: 6px;
+  border: 1px solid #294530;
+  border-radius: 0;
   font-size: 0.875rem;
   cursor: pointer;
 }
@@ -121,8 +136,8 @@ h3 {
   top: 10px;
 }
 ::selection {
-  background: #c2f970;
-  color: #0b0e0c;
+  background: #39ff14;
+  color: #030504;
 }
 html {
   scroll-behavior: smooth;

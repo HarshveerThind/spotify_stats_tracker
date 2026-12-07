@@ -14,7 +14,7 @@ export function Sidebar({ demo, user, logout, busy }) {
         <nav aria-label="Main navigation">
           <a className="nav-link active" href="#overview">
             <Icon name="grid" />
-            Overview<span className="nav-key">01</span>
+            Overview
           </a>
           <a className="nav-link" href="#top">
             <Icon name="music" />

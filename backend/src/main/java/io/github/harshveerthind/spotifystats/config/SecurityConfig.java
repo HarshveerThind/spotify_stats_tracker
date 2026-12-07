@@ -50,7 +50,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.csrfTokenRepository(new CookieCsrfTokenRepository()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/", "/index.html", "/assets/**", "/favicon.svg", "/api/health", "/api/csrf",
+                        .requestMatchers("/", "/index.html", "/assets/**", "/fonts/**", "/favicon.svg", "/api/health", "/api/csrf",
                                 "/login", "/callback", "/oauth2/**", "/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(oauth -> oauth

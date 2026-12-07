@@ -82,18 +82,31 @@ export default function App() {
                 soundtrack.
               </p>
             </div>
-            <div className="hero-art" aria-hidden="true">
-              <div className="orbit orbit-one" />
-              <div className="orbit orbit-two" />
-              <div className="record">
-                <div className="record-label">
-                  <Icon name="wave" size={40} />
-                  <span>ON REPEAT</span>
+            <div className="hero-terminal" aria-hidden="true">
+              <div className="terminal-title">
+                <span>~/your-soundtrack</span>
+                <span>[ _ ]</span>
+              </div>
+              <div className="terminal-content">
+                <div className="terminal-command">
+                  <span>&gt;</span> music.decode()
+                </div>
+                <div className="terminal-equalizer">
+                  {[3, 5, 4, 7, 9, 6, 4, 8, 11, 9, 6, 8, 5, 3, 6, 4].map(
+                    (height, index) => (
+                      <div className="equalizer-column" key={index}>
+                        {Array.from({ length: height }, (_, block) => (
+                          <i key={block} />
+                        ))}
+                      </div>
+                    ),
+                  )}
+                </div>
+                <div className="terminal-footer">
+                  <span>YOUR TASTE. YOUR SIGNAL.</span>
+                  <span className="terminal-cursor" />
                 </div>
               </div>
-              <span className="art-caption">GOOD MUSIC. GOOD DATA.</span>
-              <span className="cross cross-one">+</span>
-              <span className="cross cross-two">+</span>
             </div>
           </section>
           {demo && (

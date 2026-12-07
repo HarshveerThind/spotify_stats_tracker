@@ -1,6 +1,6 @@
 # track.stack — Spotify Stats Tracker
 
-A green-and-black Spotify dashboard backed by **Java 21 and Spring Boot**. Connect Spotify to see top tracks and artists, sync recent plays, explore captured listening activity, and export daily stats. Visitors can explore an interactive, clearly labelled demo before connecting.
+A neon-green, near-black Spotify dashboard with pixel headings and hard terminal-style borders, backed by **Java 21 and Spring Boot**. Connect Spotify to see top tracks and artists, sync recent plays, explore captured listening activity, and export daily stats. Visitors can explore an interactive, clearly labelled demo before connecting.
 
 React ships **inside the Spring Boot JAR**. Deployment is one application container plus PostgreSQL; no separate frontend host or API URL editing is needed in production.
 
