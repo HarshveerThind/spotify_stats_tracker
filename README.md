@@ -6,6 +6,8 @@ React ships **inside the Spring Boot JAR**. Deployment is one application contai
 
 [Open the live AWS deployment](https://trackstack.18.222.33.89.sslip.io/). Spotify account access follows the developer app's allowlist; the demo is available to visitors.
 
+Pushing to **`master`** automatically builds and deploys the app through [GitHub Actions](https://github.com/HarshveerThind/spotify_stats_tracker/actions/workflows/deploy.yml). Other branches run the build checks without deploying. See [deployment operations and rollback](deploy/README.md#automatic-deployment).
+
 ![track.stack dashboard showing fictional demo listening stats](docs/dashboard.png)
 
 ## What you can see

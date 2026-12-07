@@ -1,0 +1,86 @@
+name: Deploy to AWS
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      AWS_REGION: us-east-2
+      INSTANCE_NAME: trackstack
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Build and package this commit
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 --label org.opencontainers.image.revision="$GITHUB_SHA" -t "trackstack:$GITHUB_SHA" .
+          mkdir -p "$RUNNER_TEMP/release"
+          docker save "trackstack:$GITHUB_SHA" | gzip -1 > "$RUNNER_TEMP/release/image.tar.gz"
+          git archive --format=tar.gz --output="$RUNNER_TEMP/release/source.tar.gz" HEAD
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/release/revision"
+          tar -czf "$RUNNER_TEMP/release.tar.gz" -C "$RUNNER_TEMP/release" image.tar.gz source.tar.gz revision
+
+      - name: Authenticate to AWS with a temporary identity
+        uses: aws-actions/configure-aws-credentials@cabfdba3510de1431bac9dba27511d97497fc100 # v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-2
+          role-duration-seconds: 1800
+
+      - name: Prepare the deployment connection
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/ssh/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+          runner_ip=$(curl --fail --silent --show-error https://checkip.amazonaws.com)
+          python3 -c 'import ipaddress,sys; ipaddress.IPv4Address(sys.argv[1])' "$runner_ip"
+          printf 'RUNNER_CIDR=%s/32\n' "$runner_ip" >> "$GITHUB_ENV"
+
+      - name: Temporarily allow this runner to connect
+        run: |
+          aws lightsail open-instance-public-ports --instance-name "$INSTANCE_NAME" \
+            --port-info "fromPort=22,toPort=22,protocol=tcp,cidrs=$RUNNER_CIDR" > /dev/null
+
+      - name: Deploy and check application health
+        run: |
+          set -euo pipefail
+          # The dedicated key is restricted to the server's release receiver.
+          ssh -T -i "$RUNNER_TEMP/ssh/key" -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
+            -o ConnectionAttempts=6 -o ConnectTimeout=10 -o ServerAliveInterval=15 \
+            "ubuntu@$DEPLOY_HOST" < "$RUNNER_TEMP/release.tar.gz"
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 \
+            "https://trackstack.$DEPLOY_HOST.sslip.io/api/health"
+          printf 'Deployed `%s` to [track.stack](https://trackstack.%s.sslip.io/).\n' "$GITHUB_SHA" "$DEPLOY_HOST" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the runner's temporary firewall rule
+        if: always() && env.RUNNER_CIDR != ''
+        run: |
+          aws lightsail close-instance-public-ports --instance-name "$INSTANCE_NAME" \
+            --port-info "fromPort=22,toPort=22,protocol=tcp,cidrs=$RUNNER_CIDR" > /dev/null
+
+      - name: Remove runner credentials
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ssh"

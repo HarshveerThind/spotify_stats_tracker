@@ -6,12 +6,43 @@
 - AWS region: `us-east-2` (Ohio), Lightsail instance `trackstack`.
 - Static IP: `18.222.33.89`, allocation `trackstack-ip`.
 - Plan: `small_3_0`, 2 GB RAM, 60 GB disk, US$12/month before extras.
-- Server application directory: `/home/ubuntu/trackstack`.
+- Server application directory: `/home/ubuntu/trackstack`; the active automated release is linked at `/home/ubuntu/trackstack/current`.
 - Database: PostgreSQL 16 on the same server, in `spotify_stats_tracker_pgdata`; it has no public port.
 - Initial migration: copied the existing local database, including 50 captured plays, on December 7, 2026. The local database was preserved.
 - Background collection: enabled every 15 minutes. Automatic off-server backups are not configured.
 
-The local production settings are in the ignored root `.env.production`; the server has its own copy. Keep the SSH private key and production settings private. The deployment steps below also describe how to recreate the setup.
+The local production settings are in the ignored root `.env.production`; the server has its own copy. Keep the SSH private key and production settings private. The initial deployment steps below describe how to recreate the setup on a new server.
+
+## Automatic deployment
+
+Push changes to **`master`** to update the website. The [Deploy to AWS workflow](https://github.com/HarshveerThind/spotify_stats_tracker/actions/workflows/deploy.yml) can also be run manually on `master`. A push to another branch runs CI without changing production.
+
+GitHub builds the existing Dockerfile, tags the image with the commit SHA, and transfers the image and source to Lightsail. The server creates a private PostgreSQL dump, replaces only the application and HTTPS proxy containers, and checks application health. The database container and named data volume stay in place. A deployment causes a brief restart and signs out browser sessions.
+
+If startup or the health check fails, the receiver restores the previous application version and marks the workflow failed. This does **not** reverse database migrations; future migrations must remain compatible with the previous app version. Database dumps are saved under `/home/ubuntu/trackstack/backups` on the same server; off-server backups are still not configured. Release images, source directories and dumps currently remain available for manual recovery; review disk usage as deployments accumulate.
+
+The server stores successful releases in `releases/<commit SHA>`, points `current` to the active release, and records its SHA in `deployed-commit`. Production credentials remain in `/home/ubuntu/trackstack/.env.production`, outside release archives. For operations after an automatic deployment, use:
+
+```sh
+cd ~/trackstack/current
+sudo docker compose --env-file .env.production --env-file .image.env -f compose.production.yml -f compose.production-db.yml ps
+sudo docker compose --env-file .env.production --env-file .image.env -f compose.production.yml -f compose.production-db.yml logs --tail=100 backend
+```
+
+To undo an application change, revert its commit on `master` and push; GitHub builds and deploys that revision. Use the Actions run's logs to diagnose a failed update.
+
+The repository uses these Actions settings:
+
+| Setting | Purpose |
+| --- | --- |
+| Secret `DEPLOY_SSH_KEY` | Dedicated SSH key restricted to the server's release receiver |
+| Variable `DEPLOY_HOST` | Lightsail static IPv4 address |
+| Variable `DEPLOY_KNOWN_HOSTS` | Verified SSH host key, used instead of trusting a new key during deployment |
+| Variable `AWS_DEPLOY_ROLE_ARN` | IAM role `trackstack-github-deploy` |
+
+The IAM role trusts only this repository's `master` branch using GitHub OIDC, and can only open/close firewall rules on this Lightsail instance. The workflow temporarily allows its runner's IPv4 address on SSH port 22 and removes that rule in its cleanup step. No permanent AWS access key is stored on GitHub. The forced SSH command is installed at `/usr/local/lib/trackstack/receive-release.sh`; successful deployments update it from the repository. The usual local administrator SSH key is separate.
+
+If a runner terminates before cleanup can run, remove its stale SSH CIDR from the Lightsail Networking firewall; keep your own administrative CIDR and HTTP/HTTPS rules. If the server is replaced, update the host and verified SSH host key, install the receiver and dedicated public key, and update the IAM policy to reference the new instance ARN.
 
 ## Hosting choice
 

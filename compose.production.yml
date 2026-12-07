@@ -20,7 +20,7 @@ services:
       - backend
 
   backend:
-    image: trackstack:latest
+    image: ${APP_IMAGE:-trackstack:latest}
     build: .
     restart: unless-stopped
     mem_limit: 1g
