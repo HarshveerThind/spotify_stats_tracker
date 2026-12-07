@@ -1,5 +1,20 @@
 # Deploy on AWS
 
+## Current deployment
+
+- Website: https://trackstack.18.222.33.89.sslip.io/
+- AWS region: `us-east-2` (Ohio), Lightsail instance `trackstack`.
+- Static IP: `18.222.33.89`, allocation `trackstack-ip`.
+- Plan: `small_3_0`, 2 GB RAM, 60 GB disk, US$12/month before extras.
+- Server application directory: `/home/ubuntu/trackstack`.
+- Database: PostgreSQL 16 on the same server, in `spotify_stats_tracker_pgdata`; it has no public port.
+- Initial migration: copied the existing local database, including 50 captured plays, on December 7, 2026. The local database was preserved.
+- Background collection: enabled every 15 minutes. Automatic off-server backups are not configured.
+
+The local production settings are in the ignored root `.env.production`; the server has its own copy. Keep the SSH private key and production settings private. The deployment steps below also describe how to recreate the setup.
+
+## Hosting choice
+
 Start with **one Lightsail Linux server with 2 GB RAM**. It runs the existing Spring Boot application, PostgreSQL, and Caddy for HTTPS. PostgreSQL stores data in the `spotify_stats_tracker_pgdata` Docker volume on the AWS server's disk. Your laptop can be off and scheduled collection still runs.
 
 The public IPv4 plan is listed at **US$12/month**, before snapshots, extra transfer and tax; confirm the selected region's price before creating it. Check **AWS Billing > Credits** for your credit's applicable services and expiration. Credits do not necessarily cover every expense. [Lightsail pricing](https://aws.amazon.com/lightsail/pricing/) · [AWS credits](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/useconsolidatedbilling-credits.html)

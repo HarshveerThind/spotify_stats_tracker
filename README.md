@@ -4,6 +4,8 @@ A neon-green, near-black Spotify dashboard with pixel headings and hard terminal
 
 React ships **inside the Spring Boot JAR**. Deployment is one application container plus PostgreSQL; no separate frontend host or API URL editing is needed in production.
 
+[Open the live AWS deployment](https://trackstack.18.222.33.89.sslip.io/). Spotify account access follows the developer app's allowlist; the demo is available to visitors.
+
 ![track.stack dashboard showing fictional demo listening stats](docs/dashboard.png)
 
 ## What you can see
