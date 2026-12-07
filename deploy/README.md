@@ -6,7 +6,7 @@ The public IPv4 plan is listed at **US$12/month**, before snapshots, extra trans
 
 ## 1. Create the server and hostname
 
-In the [Lightsail console](https://lightsail.aws.amazon.com/), create a Linux/Unix **OS Only, Ubuntu 24.04 LTS** instance with 2 GB RAM and public IPv4. Canada (Central) is a suitable region for a Toronto-based owner. Name it `trackstack`.
+In the [Lightsail console](https://lightsail.aws.amazon.com/), create a Linux/Unix **OS Only, Ubuntu 24.04 LTS** instance with 2 GB RAM and public IPv4. Use the region enabled for your AWS project; this deployment uses **US East (Ohio), `us-east-2`**. Use the same region for `aws login` and deployment commands. Name the instance `trackstack`.
 
 Attach a [static IPv4 address](https://docs.aws.amazon.com/lightsail/latest/userguide/lightsail-create-static-ip.html). Allow public TCP ports **80 and 443** in the instance's Networking firewall. Restrict SSH port 22 to your address (or use Lightsail browser SSH). Do not open ports 5000 or 5432.
 
