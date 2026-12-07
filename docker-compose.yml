@@ -1,12 +1,13 @@
-# Runs PostgreSQL and the Spring Boot backend.
-# Usage: cp .env.example .env, fill in your Spotify keys, then: docker compose up --build
+﻿# Preserve the original project's pgdata volume when using this checkout.
+name: spotify_stats_tracker
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: spotify_stats
       POSTGRES_USER: ${POSTGRES_USER:-spotify}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-spotify}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -16,14 +17,17 @@ services:
       retries: 10
 
   backend:
-    build: ./backend
+    build: .
+    restart: unless-stopped
     env_file: .env
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/spotify_stats
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-spotify}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-spotify}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PORT: "5000"
+      FRONTEND_URL: ${FRONTEND_URL:-http://127.0.0.1:5000}
     ports:
-      - "5000:5000"
+      - "${PORT:-5000}:5000"
     depends_on:
       db:
         condition: service_healthy

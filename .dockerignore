@@ -1,0 +1,16 @@
+.git
+.env
+.env.*
+!.env.example
+.cache
+.tools
+.artifacts
+**/node_modules
+**/target
+**/dist
+**/.vite
+**/*.db
+**/__pycache__
+venv
+.idea
+.vscode
