@@ -60,6 +60,24 @@ export default function App() {
           busy={busy}
         />
         <main id="main">
+          {demo && (
+            <div className="demo-banner">
+              <div className="banner-icon">
+                <Icon name="terminal" />
+              </div>
+              <div>
+                <strong>Explore the public demo — no login needed.</strong>
+                <span>
+                  {" "}
+                  You’re viewing fictional listening data. Personal Spotify stats
+                  are invite-only due to Spotify’s app access restrictions.
+                </span>
+              </div>
+              <a href="/login">
+                Invited? Connect Spotify <Icon name="spotify" size={18} />
+              </a>
+            </div>
+          )}
           <section className="page-heading" id="overview">
             <div>
               <div className="eyebrow">
@@ -103,24 +121,6 @@ export default function App() {
               </div>
             </div>
           </section>
-          {demo && (
-            <div className="demo-banner">
-              <div className="banner-icon">
-                <Icon name="terminal" />
-              </div>
-              <div>
-                <strong>You’re exploring the demo.</strong>
-                <span>
-                  {" "}
-                  Fictional listening data. Connect Spotify to make this space
-                  yours.
-                </span>
-              </div>
-              <a href="/login">
-                Connect Spotify <Icon name="spotify" size={18} />
-              </a>
-            </div>
-          )}
           {sessionError && (
             <div className="notice" role="status">
               {sessionError}

@@ -280,6 +280,7 @@ h1 span {
   max-width: 520px;
 }
 .demo-banner {
+  margin-top: 24px;
   display: flex;
   align-items: center;
   gap: 12px;
