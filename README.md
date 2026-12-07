@@ -23,7 +23,7 @@ Pushing to **`master`** automatically builds and deploys the app through [GitHub
 | CSV export | Daily rows for the last 30 days, keeping the original columns |
 | Custom dashboard | Toggle additional panels; preferences stay in the browser |
 
-Top rankings are available after login. Captured-history panels fill after **Sync now**, and grow as the app records more plays. Rankings and captured history have separate selectors because they measure different things.
+Top rankings are available after login. The live dashboard syncs available recent plays when opened or revisited (at most once per minute automatically), and refreshes stored history every minute while visible. **Sync now** requests an immediate check. The page shows when Spotify was checked, the latest captured play, and how many new plays were added; a successful check does not guarantee Spotify has published every recent listen. Background collection on AWS still runs every 15 minutes. Rankings are fetched separately so history refreshes do not repeatedly call Spotify's rankings API.
 
 These endpoints do not provide complete lifetime history or exact listening durations. The newest captured play has no duration estimate until a later play is seen. Gaps, pauses, missing history and offline playback affect estimates. The app does not claim Wrapped totals, actual skip counts, mood, danceability or exact play counts for Spotify's top rankings.
 

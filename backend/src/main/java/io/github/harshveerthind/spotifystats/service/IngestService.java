@@ -96,7 +96,9 @@ public class IngestService {
         if (batch.isEmpty()) {
             return IngestResult.empty();
         }
-        UserInfo user = users.findById(userId)
+        // Page-open, manual and scheduled syncs can overlap. Serialize writes for
+        // this user before checking duplicates or advancing their cursor.
+        UserInfo user = users.findByIdForUpdate(userId)
                 .orElseThrow(() -> new IllegalStateException("Unknown user " + userId));
 
         int newArtists = saveNewArtists(batch);
@@ -140,7 +142,10 @@ public class IngestService {
         }
 
         // Next sync asks Spotify only for plays after the newest one we have
-        user.setLastRecentCursor(batch.get(batch.size() - 1).playedAt());
+        Instant newest = batch.get(batch.size() - 1).playedAt();
+        if (user.getLastRecentCursor() == null || newest.isAfter(user.getLastRecentCursor())) {
+            user.setLastRecentCursor(newest);
+        }
 
         return new IngestResult(
                 new SyncCounts(newPlays, newArtists, newTracks, updatedElapsed),

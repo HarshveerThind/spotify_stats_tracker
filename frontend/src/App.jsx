@@ -20,23 +20,17 @@ export default function App() {
   const [widgets, toggleWidget] = useWidgets();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const { user, mode, setMode, data, loading, errors, reload, sessionError } =
+  const { user, mode, setMode, data, loading, topLoading, errors, reload,
+    sessionError, syncing, syncRecent, syncMessage, lastCheckedAt } =
     useDashboard({ range, type, window });
   const demo = mode === "demo";
 
   async function sync() {
-    setBusy(true);
     setNotice("");
     try {
-      await apiPost("/sync-recent");
-      reload();
-      setNotice(
-        "Sync complete. Your captured listening history is up to date.",
-      );
-    } catch (error) {
-      setNotice(error.message);
-    } finally {
-      setBusy(false);
+      await syncRecent();
+    } catch {
+      // The shared sync message displays manual and automatic sync failures.
     }
   }
 
@@ -138,9 +132,9 @@ export default function App() {
               connecting again.
             </div>
           )}
-          {notice && (
+          {(notice || (!demo && syncMessage)) && (
             <div className="notice" role="status">
-              {notice}
+              {notice || syncMessage}
             </div>
           )}
           {errors.length > 0 && (
@@ -163,6 +157,19 @@ export default function App() {
                 {demo ? "Sample history" : "Captured history"} · durations and
                 skips are estimates
               </span>
+              {!demo && (
+                <p className="sync-status muted small">
+                  {syncing ? "Checking Spotify…" : lastCheckedAt
+                    ? `Spotify checked at ${lastCheckedAt.toLocaleTimeString()}.`
+                    : "Waiting to check Spotify."}
+                  <br />
+                  {data.recent[0]?.played_at
+                    ? `Latest captured play: ${new Date(data.recent[0].played_at).toLocaleString()}.`
+                    : "No plays captured yet."}
+                  <br />
+                  Background sync: every 15 minutes. Page refresh: every minute.
+                </p>
+              )}
             </div>
             <div className="toolbar-actions">
               <label className="sr-only" htmlFor="history-window">
@@ -181,10 +188,10 @@ export default function App() {
                 <button
                   className="button secondary"
                   onClick={sync}
-                  disabled={busy || loading}
+                  disabled={busy || syncing || loading}
                 >
                   <Icon name="refresh" size={16} />
-                  {busy ? "Syncing…" : "Sync now"}
+                  {syncing ? "Syncing…" : "Sync now"}
                 </button>
               )}
               <WidgetPicker widgets={widgets} toggle={toggleWidget} />
@@ -216,7 +223,7 @@ export default function App() {
             setRange={setRange}
             limit={limit}
             setLimit={setLimit}
-            loading={loading}
+            loading={topLoading}
             demo={demo}
           />
           <div className="details-grid">

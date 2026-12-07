@@ -1,21 +1,60 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { apiGet } from "../lib/api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { apiGet, apiPost } from "../lib/api";
 import { demoDashboard } from "../data/demo";
 
 const empty = { top: [], summary: null, days: [], recent: [], skips: [] };
-export function useDashboard({ range, type, window }) {
+export function useDashboard({ range, type, window: historyWindow }) {
   const [user, setUser] = useState(null);
   const [mode, setMode] = useState("demo");
   const [sessionError, setSessionError] = useState("");
   const [data, setData] = useState(empty);
   const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState([]);
+  const [historyErrors, setHistoryErrors] = useState([]);
+  const [topError, setTopError] = useState("");
+  const [topLoading, setTopLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("");
+  const [lastCheckedAt, setLastCheckedAt] = useState(null);
   const [revision, setRevision] = useState(0);
-  const reload = useCallback(() => setRevision((value) => value + 1), []);
+  const [rankingRevision, setRankingRevision] = useState(0);
+  const syncInFlight = useRef(null);
+  const lastSyncAttempt = useRef(0);
+  const loadedWindow = useRef(null);
+  const refreshHistory = useCallback(() => setRevision((value) => value + 1), []);
+  const reload = useCallback(() => {
+    refreshHistory();
+    setRankingRevision((value) => value + 1);
+  }, [refreshHistory]);
   const demo = useMemo(
-    () => demoDashboard({ range, type, window }),
-    [range, type, window],
+    () => demoDashboard({ range, type, window: historyWindow }),
+    [range, type, historyWindow],
   );
+
+  const syncRecent = useCallback(() => {
+    if (syncInFlight.current) return syncInFlight.current;
+    lastSyncAttempt.current = Date.now();
+    setSyncing(true);
+    setSyncMessage("");
+    syncInFlight.current = apiPost("/sync-recent")
+      .then((result) => {
+        const added = result.counts.new_plays;
+        setLastCheckedAt(new Date());
+        setSyncMessage(added > 0
+          ? `Added ${added} new ${added === 1 ? "play" : "plays"} from Spotify.`
+          : "Spotify returned no new plays. Recent listening can take time to appear.");
+        refreshHistory();
+        return result;
+      })
+      .catch((error) => {
+        setSyncMessage(error.message);
+        throw error;
+      })
+      .finally(() => {
+        setSyncing(false);
+        syncInFlight.current = null;
+      });
+    return syncInFlight.current;
+  }, [refreshHistory]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -34,38 +73,77 @@ export function useDashboard({ range, type, window }) {
   }, []);
 
   useEffect(() => {
+    if (mode !== "live") return;
+    const onReturn = () => {
+      if (document.visibilityState !== "visible") return;
+      refreshHistory();
+      if (Date.now() - lastSyncAttempt.current >= 60_000)
+        syncRecent().catch(() => {}); // The sync message displays failures.
+    };
+    onReturn();
+    const timer = globalThis.setInterval(() => {
+      if (document.visibilityState === "visible") refreshHistory();
+    }, 60_000);
+    globalThis.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      globalThis.clearInterval(timer);
+      globalThis.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+  }, [mode, refreshHistory, syncRecent]);
+
+  // Rankings come from Spotify. Refreshing stored history must not poll that API.
+  useEffect(() => {
+    if (mode !== "live") return;
+    const controller = new AbortController();
+    setTopLoading(true);
+    setTopError("");
+    apiGet(`/api/top?type=${type}&time_range=${range}&limit=50`, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted)
+          setData((previous) => ({ ...previous, top: result.items || [] }));
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") setTopError(`Spotify rankings: ${error.message}`);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setTopLoading(false);
+      });
+    return () => controller.abort();
+  }, [range, type, mode, rankingRevision]);
+
+  useEffect(() => {
     if (mode !== "live") {
-      setErrors([]);
+      setHistoryErrors([]);
       setLoading(false);
+      loadedWindow.current = null;
       return;
     }
     const controller = new AbortController();
-    setLoading(true);
-    setData(empty);
-    setErrors([]);
+    const changedWindow = loadedWindow.current !== historyWindow;
+    setLoading(changedWindow);
+    if (changedWindow) setData((previous) => ({ ...empty, top: previous.top }));
+    loadedWindow.current = historyWindow;
+    setHistoryErrors([]);
     const end = new Date();
     const start = new Date(end);
-    start.setUTCDate(start.getUTCDate() - Number.parseInt(window) + 1);
+    start.setUTCDate(start.getUTCDate() - Number.parseInt(historyWindow) + 1);
     const endpoints = [
-      [
-        "top",
-        `/api/top?type=${type}&time_range=${range}&limit=50`,
-        "Spotify rankings",
-      ],
-      ["summary", `/api/summary?window=${window}`, "Listening summary"],
+      ["summary", `/api/summary?window=${historyWindow}`, "Listening summary"],
       [
         "days",
         `/api/heatmap?start=${start.toISOString().slice(0, 10)}&end=${end.toISOString().slice(0, 10)}`,
         "Daily activity",
       ],
       ["recent", "/api/recent", "Recent plays"],
-      ["skips", `/api/most-skipped?window=${window}`, "Skip estimates"],
+      ["skips", `/api/most-skipped?window=${historyWindow}`, "Skip estimates"],
     ];
     Promise.allSettled(
       endpoints.map(([, path]) => apiGet(path, controller.signal)),
     ).then((results) => {
       if (controller.signal.aborted) return;
-      const next = { ...empty };
+      const next = {};
       const failures = [];
       results.forEach((result, index) => {
         const [key, , label] = endpoints[index];
@@ -74,12 +152,12 @@ export function useDashboard({ range, type, window }) {
             key === "summary" ? result.value : result.value.items || [];
         else failures.push(`${label}: ${result.reason.message}`);
       });
-      setData(next);
-      setErrors([...new Set(failures)]);
+      setData((previous) => ({ ...previous, ...next }));
+      setHistoryErrors([...new Set(failures)]);
       setLoading(false);
     });
     return () => controller.abort();
-  }, [range, type, window, mode, revision]);
+  }, [historyWindow, mode, revision]);
 
   return {
     user,
@@ -87,7 +165,12 @@ export function useDashboard({ range, type, window }) {
     setMode,
     data: mode === "demo" ? demo : data,
     loading,
-    errors,
+    errors: mode === "live" ? [...historyErrors, ...(topError ? [topError] : [])] : [],
+    topLoading: mode === "live" && topLoading,
+    syncing,
+    syncRecent,
+    syncMessage,
+    lastCheckedAt,
     reload,
     sessionError,
   };
