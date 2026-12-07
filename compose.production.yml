@@ -1,0 +1,48 @@
+# Standalone production configuration. Do not combine with docker-compose.yml.
+# Add compose.production-db.yml to run PostgreSQL on the same server.
+name: spotify_stats_tracker
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging:
+      driver: local
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN to your public hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+
+  backend:
+    image: trackstack:latest
+    build: .
+    restart: unless-stopped
+    mem_limit: 1g
+    logging:
+      driver: local
+    environment:
+      CLIENT_ID: ${CLIENT_ID:?Set CLIENT_ID}
+      CLIENT_SECRET: ${CLIENT_SECRET:?Set CLIENT_SECRET}
+      SPOTIFY_REDIRECT_URI: https://${APP_DOMAIN:?Set APP_DOMAIN}/callback
+      FRONTEND_URL: https://${APP_DOMAIN:?Set APP_DOMAIN}
+      SESSION_COOKIE_SECURE: "true"
+      PORT: "5000"
+      SYNC_JOB_ENABLED: "true"
+      SYNC_JOB_CRON: ${SYNC_JOB_CRON:-0 */15 * * * *}
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:?Set SPRING_DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:?Set SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Set SPRING_DATASOURCE_PASSWORD}
+    volumes:
+      # Optional public CA certificates for a managed PostgreSQL connection.
+      - ./deploy/certs:/app/certs:ro
+    # Only the proxy publishes a port. Keep the app and database private.
+
+volumes:
+  caddy_data:
+  caddy_config:

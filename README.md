@@ -45,6 +45,8 @@ Development mode currently requires a Premium app owner and limits new apps to f
 
 ## Deploy
 
+For an always-on AWS deployment with HTTPS and scheduled collection, see [the AWS deployment guide](deploy/README.md). It supports PostgreSQL on the same Lightsail server or a separate managed PostgreSQL database.
+
 Build the root `Dockerfile` on a host supporting Java containers and PostgreSQL. Set environment variables in the host's secrets/settings interface:
 
 ```text
