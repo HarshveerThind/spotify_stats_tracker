@@ -18,6 +18,7 @@ Pushing to **`master`** automatically builds and deploys the app through [GitHub
 | Captured plays and repeats | Stored plays in a selected 7, 30, or 90 day window |
 | Estimated listening minutes | Gaps between captured plays, capped at each track's duration |
 | Daily activity graph | UTC daily rollups of captured listening estimates |
+| Daily stats page | Any single day in your local time zone: minutes and plays versus the day before, variety, first and last play, an hour-by-hour chart, top tracks and artists, and every captured play (`GET /api/day?date=YYYY-MM-DD&tz=Area/City`) |
 | Recent plays | The most recent 20 stored plays |
 | Estimated skips | Always-visible panel showing estimates from short gaps between plays, not Spotify skip telemetry |
 | CSV export | Daily rows for the last 30 days, keeping the original columns |

@@ -1977,3 +1977,39 @@ h1,
     font-size: 0.6875rem;
   }
 }
+
+/* Daily stats page */
+.day-picker input[type="date"] {
+  background: #060c08;
+  border: 1px solid #294530;
+  border-radius: 0;
+  color: inherit;
+  padding: 9px 12px;
+  font-size: 0.875rem;
+  color-scheme: dark;
+}
+.day-picker .button {
+  min-width: 42px;
+  justify-content: center;
+}
+.metric-bottom .delta {
+  max-width: none;
+}
+.metric-bottom .delta.up {
+  color: var(--green);
+}
+.metric-bottom .delta.down {
+  color: #e0a37a;
+}
+.day-timeline .recent-list {
+  max-height: 520px;
+  overflow-y: auto;
+}
+.artist-bar-info strong .muted {
+  font-weight: 400;
+}
+@media (max-width: 760px) {
+  .day-picker {
+    flex-wrap: wrap;
+  }
+}

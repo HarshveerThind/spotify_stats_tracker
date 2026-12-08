@@ -1,6 +1,6 @@
 import Icon from "./Icon";
 
-export function Sidebar({ demo, user, logout, busy }) {
+export function Sidebar({ demo, user, logout, busy, view }) {
   return (
     <aside className="sidebar">
       <a className="brand" href="#overview">
@@ -12,9 +12,21 @@ export function Sidebar({ demo, user, logout, busy }) {
       <div className="sidebar-body">
         <div className="nav-label">YOUR SPACE</div>
         <nav aria-label="Main navigation">
-          <a className="nav-link active" href="#overview">
+          <a
+            className={`nav-link ${view === "overview" ? "active" : ""}`}
+            href="#overview"
+            aria-current={view === "overview" ? "page" : undefined}
+          >
             <Icon name="grid" />
             Overview
+          </a>
+          <a
+            className={`nav-link ${view === "daily" ? "active" : ""}`}
+            href="#daily"
+            aria-current={view === "daily" ? "page" : undefined}
+          >
+            <Icon name="calendar" />
+            Daily stats
           </a>
           <a className="nav-link" href="#top">
             <Icon name="music" />
@@ -73,13 +85,13 @@ export function Sidebar({ demo, user, logout, busy }) {
   );
 }
 
-export function Header({ demo, user, setMode, logout, busy }) {
+export function Header({ demo, user, setMode, logout, busy, view }) {
   return (
     <header className="topbar">
       <div className="breadcrumb">
         <span>workspace</span>
         <span>/</span>
-        <strong>overview</strong>
+        <strong>{view === "daily" ? "daily" : "overview"}</strong>
       </div>
       <div className="header-actions">
         <span className={`status-pill ${demo ? "demo" : ""}`}>

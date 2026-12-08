@@ -2,6 +2,7 @@ package io.github.harshveerthind.spotifystats.repository;
 
 import io.github.harshveerthind.spotifystats.entity.Play;
 import io.github.harshveerthind.spotifystats.repository.projection.ArtistMinutesRow;
+import io.github.harshveerthind.spotifystats.repository.projection.DayPlayRow;
 import io.github.harshveerthind.spotifystats.repository.projection.RecentPlayRow;
 import io.github.harshveerthind.spotifystats.repository.projection.SkippedTrackRow;
 import io.github.harshveerthind.spotifystats.repository.projection.TrackMinutesRow;
@@ -99,4 +100,15 @@ public interface PlayRepository extends JpaRepository<Play, Long> {
             """)
     List<SkippedTrackRow> mostSkipped(@Param("userId") String userId, @Param("start") Instant start,
                                       @Param("end") Instant end, Pageable pageable);
+
+    /** Every play in a window with track and artist ids, oldest first. */
+    @Query("""
+            select new io.github.harshveerthind.spotifystats.repository.projection.DayPlayRow(
+                p.playedAt, p.elapsedMs, p.skipped, t.trackId, t.title, a.artistId, a.name, t.albumName)
+            from Play p join p.track t join t.artist a
+            where p.userId = :userId and p.playedAt >= :start and p.playedAt < :end
+            order by p.playedAt asc
+            """)
+    List<DayPlayRow> playsBetween(@Param("userId") String userId, @Param("start") Instant start,
+                                  @Param("end") Instant end);
 }

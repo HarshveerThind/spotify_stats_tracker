@@ -172,6 +172,7 @@ export function useDashboard({ range, type, window: historyWindow }) {
     syncMessage,
     lastCheckedAt,
     reload,
+    revision,
     sessionError,
   };
 }
@@ -203,4 +204,25 @@ export function useWidgets() {
     });
   }
   return [widgets, toggle];
+}
+
+/** "daily" while the URL hash is #daily, otherwise "overview". */
+export function useView() {
+  const read = () => (location.hash === "#daily" ? "daily" : "overview");
+  const [view, setView] = useState(read);
+  useEffect(() => {
+    const onChange = () => {
+      const next = read();
+      setView(next);
+      // Overview anchors such as #top only exist once the overview has rendered.
+      requestAnimationFrame(() => {
+        if (next === "overview" && location.hash)
+          document.getElementById(location.hash.slice(1))?.scrollIntoView();
+        else globalThis.scrollTo(0, 0);
+      });
+    };
+    globalThis.addEventListener("hashchange", onChange);
+    return () => globalThis.removeEventListener("hashchange", onChange);
+  }, []);
+  return view;
 }

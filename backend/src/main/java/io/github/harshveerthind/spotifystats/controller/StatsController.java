@@ -1,5 +1,6 @@
 package io.github.harshveerthind.spotifystats.controller;
 
+import io.github.harshveerthind.spotifystats.dto.DayStatsResponse;
 import io.github.harshveerthind.spotifystats.dto.HeatmapDayDto;
 import io.github.harshveerthind.spotifystats.dto.ItemsResponse;
 import io.github.harshveerthind.spotifystats.dto.MostSkippedResponse;
@@ -51,5 +52,16 @@ public class StatsController {
     public MostSkippedResponse mostSkipped(Authentication authentication,
                                            @RequestParam(name = "window", defaultValue = "30d") String window) {
         return statsService.mostSkipped(authentication.getName(), window);
+    }
+
+    /**
+     * One day of captured listening. date is YYYY-MM-DD (defaults to today) and tz is an
+     * IANA zone such as Europe/London (defaults to UTC) that sets the day's boundaries.
+     */
+    @GetMapping("/day")
+    public DayStatsResponse day(Authentication authentication,
+                                @RequestParam(name = "date", required = false) String date,
+                                @RequestParam(name = "tz", defaultValue = "UTC") String tz) {
+        return statsService.day(authentication.getName(), date, tz);
     }
 }

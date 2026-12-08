@@ -16,6 +16,12 @@ const paths = {
   ),
   wave: <path d="M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4" />,
   chart: <path d="M4 3v17h17M8 14l4-5 4 3 5-7" />,
+  calendar: (
+    <>
+      <rect x="3" y="5" width="18" height="16" />
+      <path d="M3 10h18M8 3v4m8-4v4" />
+    </>
+  ),
   clock: (
     <>
       <circle cx="12" cy="12" r="9" />

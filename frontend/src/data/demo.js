@@ -1,4 +1,4 @@
-const names = [
+export const names = [
   "Midnight Signal",
   "Soft Focus",
   "After the Rain",
@@ -50,7 +50,7 @@ const names = [
   "Soft Landing",
   "Home Again",
 ];
-const artistNames = [
+export const artistNames = [
   "Aster Lane",
   "MONO / MONO",
   "The Night Archive",
@@ -62,7 +62,7 @@ const artistNames = [
   "Pacific Room",
   "Solstice Club",
 ];
-const albumNames = [
+export const albumNames = [
   "Signals After Dark",
   "A Place to Land",
   "Nothing Stays Still",
@@ -150,4 +150,139 @@ export function demoDashboard({ range, type, window }) {
         minutes: 20 + i * 4,
       })),
   };
+}
+
+/** Deterministic fictional listening for one local calendar day (YYYY-MM-DD). */
+export function demoDay(date, timezone) {
+  const seed = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86400000);
+  const today = localDate(new Date(), timezone);
+  if (date > today) return emptyDay(date, timezone);
+  const rand = mulberry(seed);
+  const nowHour = date === today ? new Date().getHours() : 24;
+  const plays = [];
+  // A morning, an afternoon and an evening session, each of a few tracks.
+  for (const [startHour, count] of [
+    [7 + (seed % 3), 4 + (seed % 5)],
+    [13 + (seed % 2), 3 + ((seed * 3) % 6)],
+    [19 + (seed % 3), 6 + ((seed * 5) % 9)],
+  ]) {
+    let minute = Math.floor(rand() * 40);
+    for (let i = 0; i < count; i++) {
+      const hour = startHour + Math.floor(minute / 60);
+      if (hour >= nowHour || hour > 23) break;
+      const track = Math.floor(rand() * 18);
+      const skipped = rand() < 0.12;
+      const elapsed = skipped ? 12000 + Math.floor(rand() * 15000) : 160000 + Math.floor(rand() * 80000);
+      plays.push({
+        hour,
+        played_at: `${date}T${String(hour).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}:00`,
+        title: names[track],
+        artist: artistNames[track % 10],
+        album: albumNames[track % 5],
+        elapsed_ms: elapsed,
+        is_skip: skipped,
+        track,
+      });
+      minute += Math.ceil(elapsed / 60000) + 1;
+    }
+  }
+  if (!plays.length) return emptyDay(date, timezone);
+  plays.at(-1).elapsed_ms = null;
+  plays.at(-1).is_skip = null;
+
+  const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, plays: 0, minutes: 0 }));
+  const tracks = new Map();
+  const artists = new Map();
+  let ms = 0;
+  for (const play of plays) {
+    const elapsed = play.elapsed_ms || 0;
+    ms += elapsed;
+    hours[play.hour].plays++;
+    hours[play.hour].minutes += elapsed / 60000;
+    tally(tracks, play.title, { title: play.title, artist: play.artist }, elapsed);
+    tally(artists, play.artist, { name: play.artist }, elapsed);
+  }
+  hours.forEach((hour) => (hour.minutes = Math.floor(hour.minutes)));
+  const prevSeed = seed - 1;
+  return {
+    date,
+    timezone,
+    totals: {
+      minutes_listened: Math.floor(ms / 60000),
+      plays: plays.length,
+      skips: plays.filter((play) => play.is_skip).length,
+      repeats: plays.length - tracks.size,
+      distinct_tracks: tracks.size,
+      distinct_artists: artists.size,
+    },
+    previous_day: {
+      minutes_listened: 35 + ((prevSeed * 37) % 120),
+      plays: 10 + (prevSeed % 12),
+    },
+    first_play: plays[0].played_at,
+    last_play: plays.at(-1).played_at,
+    hours,
+    top_tracks: ranked(tracks).map((t, i) => ({ track_id: `demo-day-${i}`, ...t })),
+    top_artists: ranked(artists).map((a, i) => ({ artist_id: `demo-day-a${i}`, ...a })),
+    plays: plays
+      .reverse()
+      .map((play) => ({
+        played_at: play.played_at,
+        title: play.title,
+        artist: play.artist,
+        album: play.album,
+        elapsed_ms: play.elapsed_ms,
+        is_skip: play.is_skip,
+      })),
+  };
+}
+
+function tally(map, key, base, elapsed) {
+  const entry = map.get(key) || { ...base, plays: 0, ms: 0 };
+  entry.plays++;
+  entry.ms += elapsed;
+  map.set(key, entry);
+}
+
+function ranked(map) {
+  return [...map.values()]
+    .sort((a, b) => b.plays - a.plays || b.ms - a.ms)
+    .slice(0, 5)
+    .map(({ ms, ...rest }) => ({ ...rest, minutes: Math.floor(ms / 60000) }));
+}
+
+function emptyDay(date, timezone) {
+  return {
+    date,
+    timezone,
+    totals: { minutes_listened: 0, plays: 0, skips: 0, repeats: 0, distinct_tracks: 0, distinct_artists: 0 },
+    previous_day: { minutes_listened: 0, plays: 0 },
+    first_play: null,
+    last_play: null,
+    hours: Array.from({ length: 24 }, (_, hour) => ({ hour, plays: 0, minutes: 0 })),
+    top_tracks: [],
+    top_artists: [],
+    plays: [],
+  };
+}
+
+function mulberry(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** YYYY-MM-DD for an instant in a time zone. */
+export function localDate(instant, timezone) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(instant);
 }

@@ -1,5 +1,6 @@
 package io.github.harshveerthind.spotifystats.service;
 
+import io.github.harshveerthind.spotifystats.dto.DayStatsResponse;
 import io.github.harshveerthind.spotifystats.dto.HeatmapDayDto;
 import io.github.harshveerthind.spotifystats.dto.MostSkippedResponse;
 import io.github.harshveerthind.spotifystats.dto.RecentPlayDto;
@@ -8,6 +9,7 @@ import io.github.harshveerthind.spotifystats.dto.SummaryResponse;
 import io.github.harshveerthind.spotifystats.repository.DailyTotalRepository;
 import io.github.harshveerthind.spotifystats.repository.PlayRepository;
 import io.github.harshveerthind.spotifystats.repository.projection.DailyTotalRow;
+import io.github.harshveerthind.spotifystats.repository.projection.DayPlayRow;
 import io.github.harshveerthind.spotifystats.util.CsvWriter;
 import io.github.harshveerthind.spotifystats.util.TimeUtil;
 import io.github.harshveerthind.spotifystats.util.WindowParser;
@@ -16,12 +18,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** Read-only queries behind the /api endpoints. */
 @Service
@@ -33,6 +43,8 @@ public class StatsService {
     private static final int TOP_LIMIT = 5;
     private static final int MOST_SKIPPED_LIMIT = 20;
     private static final long MS_PER_MINUTE = 60_000;
+    private static final int DAY_TOP_LIMIT = 5;
+    private static final int DAY_PLAYS_LIMIT = 500;
 
     private final PlayRepository plays;
     private final DailyTotalRepository dailyTotals;
@@ -166,5 +178,120 @@ public class StatsService {
                     row.topArtistName()));
         }
         return csv.toString();
+    }
+
+    /**
+     * Captured listening for one calendar day in the given time zone, computed live from plays.
+     * Throws IllegalArgumentException for an unknown zone and DateTimeParseException for a bad date.
+     */
+    public DayStatsResponse day(String userId, String dateParam, String tz) {
+        ZoneId zone;
+        try {
+            zone = ZoneId.of(tz);
+        } catch (DateTimeException e) {
+            throw new IllegalArgumentException("tz must be a valid time zone such as UTC or Europe/London");
+        }
+        LocalDate date = dateParam != null ? LocalDate.parse(dateParam) : LocalDate.now(clock.withZone(zone));
+        Instant start = date.atStartOfDay(zone).toInstant();
+        Instant end = date.plusDays(1).atStartOfDay(zone).toInstant();
+        Instant previousStart = date.minusDays(1).atStartOfDay(zone).toInstant();
+
+        List<DayPlayRow> rows = plays.playsBetween(userId, start, end);
+
+        long[] hourPlays = new long[24];
+        long[] hourMs = new long[24];
+        long totalMs = 0;
+        long skips = 0;
+        Set<String> artistIds = new HashSet<>();
+        Map<String, Tally> tracks = new LinkedHashMap<>();
+        Map<String, Tally> artists = new LinkedHashMap<>();
+        for (DayPlayRow row : rows) {
+            long ms = row.elapsedMs() == null ? 0 : row.elapsedMs();
+            int hour = row.playedAt().atZone(zone).getHour();
+            hourPlays[hour]++;
+            hourMs[hour] += ms;
+            totalMs += ms;
+            if (Boolean.TRUE.equals(row.skipped())) {
+                skips++;
+            }
+            artistIds.add(row.artistId());
+            tracks.computeIfAbsent(row.trackId(), id -> new Tally(id, row.title(), row.artist())).add(ms);
+            artists.computeIfAbsent(row.artistId(), id -> new Tally(id, row.artist(), null)).add(ms);
+        }
+
+        List<DayStatsResponse.Hour> hours = new ArrayList<>(24);
+        for (int hour = 0; hour < 24; hour++) {
+            hours.add(new DayStatsResponse.Hour(hour, hourPlays[hour], hourMs[hour] / MS_PER_MINUTE));
+        }
+
+        List<DayStatsResponse.TopTrack> topTracks = ranked(tracks).stream()
+                .map(t -> new DayStatsResponse.TopTrack(t.id, t.name, t.artist, t.plays, t.ms / MS_PER_MINUTE))
+                .toList();
+        List<DayStatsResponse.TopArtist> topArtists = ranked(artists).stream()
+                .map(a -> new DayStatsResponse.TopArtist(a.id, a.name, a.plays, a.ms / MS_PER_MINUTE))
+                .toList();
+
+        List<RecentPlayDto> dayPlays = rows.reversed().stream()
+                .limit(DAY_PLAYS_LIMIT)
+                .map(row -> new RecentPlayDto(
+                        TimeUtil.isoFormat(row.playedAt()),
+                        row.elapsedMs(),
+                        row.skipped(),
+                        row.title(),
+                        row.artist(),
+                        row.albumName()))
+                .toList();
+
+        DayStatsResponse.PreviousDay previous = new DayStatsResponse.PreviousDay(
+                date.minusDays(1).toString(),
+                plays.sumElapsedMs(userId, previousStart, start) / MS_PER_MINUTE,
+                plays.countPlays(userId, previousStart, start));
+
+        return new DayStatsResponse(
+                date.toString(),
+                zone.getId(),
+                new DayStatsResponse.Totals(
+                        totalMs / MS_PER_MINUTE,
+                        rows.size(),
+                        skips,
+                        rows.size() - tracks.size(),
+                        tracks.size(),
+                        artistIds.size()),
+                previous,
+                rows.isEmpty() ? null : TimeUtil.isoFormat(rows.getFirst().playedAt()),
+                rows.isEmpty() ? null : TimeUtil.isoFormat(rows.getLast().playedAt()),
+                hours,
+                topTracks,
+                topArtists,
+                dayPlays);
+    }
+
+    /** Most plays first, then most listening time, then id so results are stable. */
+    private static List<Tally> ranked(Map<String, Tally> tallies) {
+        return tallies.values().stream()
+                .sorted(Comparator.comparingLong((Tally t) -> t.plays).reversed()
+                        .thenComparing(Comparator.comparingLong((Tally t) -> t.ms).reversed())
+                        .thenComparing(t -> t.id))
+                .limit(DAY_TOP_LIMIT)
+                .toList();
+    }
+
+    private static final class Tally {
+        private final String id;
+        private final String name;
+        private final String artist;
+        private long plays;
+        private long ms;
+
+        private Tally(String id, String name, String artist) {
+            this.id = id;
+            this.name = name;
+            this.artist = artist;
+        }
+
+        private void add(long elapsedMs) {
+            plays++;
+            ms += elapsedMs;
+        }
     }
 }
